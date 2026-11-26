@@ -435,3 +435,6 @@ src/Rag101.Api/wwwroot/
 .tokensave
 .automata/automata.lock
 .devcontainer/devcontainer-lock.json
+
+# The Corpus is downloaded by scripts/download-corpus, never committed
+corpus/

@@ -10,7 +10,7 @@ readonly CURL_TLS_ARGS=(--proto '=https' --tlsv1.2)
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-# The installers below (Claude Code, uv, beads) put binaries in ~/.local/bin,
+# The installers below (Claude Code, uv) put binaries in ~/.local/bin,
 # which may not exist yet when this shell starts.
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -111,10 +111,6 @@ if command -v npm >/dev/null 2>&1; then
 else
     echo "npm not available, skipping npm-based CLI installs."
 fi
-
-# Install beads
-echo "Installing beads..."
-curl -fsSL "${CURL_TLS_ARGS[@]}" https://raw.githubusercontent.com/steveyegge/beads/v0.49.6/scripts/install.sh | bash
 
 # Install uv (Astral) and GitHub spec-kit via uv tool
 # uv provides a universal version manager; we install via official script
