@@ -47,6 +47,66 @@ Why not the other candidates for this role:
 - **GutenQA** (section 4.9): whole public-domain books and generated questions that point at one passage. It needs a Parquet reader, its text arrives already cut into chunks, and it is not yet confirmed that the chunks cover whole books.
 - **QuALITY**: questions were designed so that simple search is not enough.
 
+### 2.1 What this selection rests on
+
+No dataset has been downloaded. Everything checked so far came from Hugging Face's metadata and its row preview service, about 350 KB in all:
+
+| Dataset | What was read |
+|---|---|
+| LooGLE | Dataset card, file listing, row counts; 2 rows of `shortdep_qa` and 2 rows of `longdep_qa`. All four rows are about the same document ("José Luis Picardo"). |
+| QASPER | Metadata and split sizes; 1 paper of the validation split with its questions. |
+| GutenQA | File listing, sizes and checksums only. No row was read. |
+| LiteraryQA and all others | Published descriptions only. |
+
+The claims in this document therefore have two very different strengths.
+
+**Solid**, because they come from metadata and not from samples:
+
+- file names, formats, sizes and row counts
+- licence tags and pinned revisions
+- checksums (LooGLE's `longdep_qa.jsonl` and GutenQA's two files)
+- field names of LooGLE's two question files
+
+**Observations on one document or one paper**, which may not hold across the dataset:
+
+| Observation | Seen on | Affects |
+|---|---|---|
+| LooGLE's two files share documents | 1 document | Whether one set of documents can carry both question sets |
+| LooGLE `doc_id` differs between files for the same document | 1 document | How Ingestion recognises a document already stored |
+| LooGLE evidence is not always verbatim (2 of 5 strings matched) | 5 evidence strings | How retrieval is scored |
+| LooGLE short-dependency answers can be wrong (1 of 2 looked wrong) | 2 questions | Whether the generated questions can be trusted without review |
+| LooGLE short-dependency questions name their subject | 2 questions | Whether they work when searching across all documents |
+| Some LooGLE long-dependency questions are multiple choice | 1 of 2 questions | How answers are scored |
+| QASPER evidence is verbatim; question words appear in it | 1 paper, 4 questions | How well it suits keyword search |
+| QASPER questions do not name their paper | 4 questions | Whether it works across all papers |
+
+Not checked at all:
+
+- which kinds of document LooGLE contains (the card says long texts from after 2022; the paper is said to cover arXiv papers, Wikipedia articles and scripts) and how many distinct documents there are
+- how long documents are across the dataset; only one was measured, at 68,760 characters
+- whether GutenQA's chunks cover whole books
+- whether any question actually succeeds with keyword search and highlighting; this was argued from the wording of a few questions, never run
+
+### 2.2 What to measure, and what each result decides
+
+To do once both LooGLE question files are downloaded (334 MB together). Each measurement is a count over all rows, and each one settles a point of strategy.
+
+| Measurement | If the result is good | If it is not |
+|---|---|---|
+| Distinct documents in each file, by hash of `context`; how many are in both files | Most short-dependency documents also have long-dependency questions: ingest one set of documents, use the easy questions in Section 1 and the hard ones later. | The files barely overlap: treat them as two separate sets, and reconsider whether the 199 MB file is worth it against QASPER. |
+| Document length distribution, and kinds of document | Lengths are spread and kinds are few: pick a small subset of one kind for the demos. | Mostly one extreme: check that "whole document in one record" still works in MongoDB and Elasticsearch at that size. |
+| Share of evidence strings found in the document: exactly, after normalising whitespace, and sentence by sentence | Most are found sentence by sentence: score retrieval by "the retrieved text contains the evidence sentence". | Many are not found: evidence cannot score retrieval reliably; fall back to scoring the Answer only, or prefer QASPER, whose evidence was verbatim in the paper inspected. |
+| For the short-dependency questions: share whose content words appear in their evidence | High: they suit keyword search, as assumed. | Low: the assumption behind the second choice is wrong; compare with QASPER on the same measure. |
+| Share of long-dependency questions that are multiple choice | Low: treat them as a special case or leave them out. | High: answer scoring must handle option numbers from the start. |
+| A hand review of 30 short-dependency questions for wrong reference answers | Few are wrong: use the set as it is, with hand-picked demo questions. | Many are wrong: use the short-dependency file only as a source of demo questions, and score against QASPER or the long-dependency questions. |
+
+Two measurements need the application rather than a script, so they wait for the first Lesson with search:
+
+- how often keyword search with highlighting returns a Fragment that contains the evidence, for each question set
+- how long Ingestion of the chosen subset takes
+
+Until the first table is filled in, the choice of the short-dependency questions for keyword search stays provisional, and QASPER stays the alternative.
+
 ## 3. Candidate overview
 
 Ratings are preliminary judgments of suitability for the proposed system, not published benchmark scores or final selection decisions.
