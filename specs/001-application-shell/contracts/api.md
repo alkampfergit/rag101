@@ -86,7 +86,7 @@ Deletes the application's data collections and its search indices. Settings are 
 
 ```json
 {
-  "deleted": ["MongoDB collection documents", "Elasticsearch index rag101-books"],
+  "deleted": ["MongoDB collection documents", "Elasticsearch index rag101-documents"],
   "failed": []
 }
 ```

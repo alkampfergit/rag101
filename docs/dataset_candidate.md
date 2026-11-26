@@ -1,7 +1,7 @@
 # Dataset candidates for long-document question answering
 
 **Research date:** 2026-11-26  
-**Status:** three datasets selected: LooGLE, QASPER and LiteraryQA (see section 2). Which question set to use for keyword search and highlighting is still open.
+**Status:** LooGLE (both question sets), QASPER and LiteraryQA selected and downloaded; measurements in section 2.2.
 
 ## 1. Objective
 
@@ -18,105 +18,143 @@ Selection criteria:
 - Downloadability, licensing, reproducibility and ease of automated evaluation.
 - Ability to keep benchmark questions and answers out of the indexed corpus.
 
-This document records the preliminary research for later selection. Counts and capabilities are based on the published descriptions consulted during the initial research; actual downloadable records and import procedures have not been executed or validated. Dataset-specific schema examples below are illustrative, not guaranteed representations of upstream field names or nesting. Confirm the release, schema and license before implementing adapters.
+This document began as preliminary research from published descriptions. The four selected datasets have since been downloaded and measured (section 2.2); the other candidates are still described from their publications only. Dataset-specific schema examples below are illustrative, not guaranteed representations of upstream field names or nesting. Confirm the release, schema and license before implementing adapters.
 
 ## 2. Selection
 
 | Role | Choice | State |
 |---|---|---|
-| Long documents, hard questions | **LooGLE**, long-dependency questions (`longdep_qa`) | **Selected.** `scripts/download-corpus loogle`, 135 MB. |
-| Retrieval scored against evidence | **QASPER** | **Selected.** `scripts/download-corpus qasper`, 26 MB as Parquet. |
-| Whole books | **LiteraryQA** | **Selected.** `scripts/download-corpus literaryqa` fetches the questions and the list of book addresses, 6 MB. The books are not downloaded yet: see below. |
-| Keyword search and highlighting | LooGLE short-dependency questions (`shortdep_qa`) or QASPER | **Open.** To be settled by the measurements in 2.2. The short-dependency file is not in the download scripts. |
+| Long documents, hard questions | **LooGLE**, long-dependency questions (`longdep_qa`) | **Selected.** |
+| Keyword search and highlighting | **LooGLE**, short-dependency questions (`shortdep_qa`) | **Selected**, by the measurements in 2.2. |
+| Retrieval scored against evidence | **QASPER** | **Selected.** |
+| Whole books | **LiteraryQA** | **Selected.** |
 | Reserve | GutenQA | Not selected. |
 
-`scripts/download-corpus all` fetches the three selected datasets. Each lands in its own folder under `corpus/`.
+`scripts/download-corpus all` downloads everything above into `corpus/`, one folder per dataset, every file checked against its SHA-256:
 
-Open points on the downloads:
+| Folder | Content | Size |
+|---|---|---:|
+| `corpus/loogle/` | `longdep_qa.jsonl`, `shortdep_qa.jsonl` | 334 MB |
+| `corpus/qasper/` | `train`, `validation`, `test`, one Parquet file each | 26 MB |
+| `corpus/literaryqa/` | questions (`train`, `validation`, `test` `.jsonl`), the list of book addresses (`literaryqa_urls.tsv`) | 6 MB |
+| `corpus/literaryqa/books/` | the 650 books, one plain-text UTF-8 file each, named by Gutenberg number | 309 MB |
 
-- **LiteraryQA books.** The dataset publishes questions and a list of Project Gutenberg addresses, and its own Python script downloads and cleans the books. Our scripts do not do that. Fetching hundreds of books directly from gutenberg.org also needs care, because the site restricts automated downloads. How to get the books is undecided.
-- **LiteraryQA checksums.** Its four files have no checksum in the scripts yet; the scripts print each file's SHA-256 after the first download so it can be recorded.
-- **QASPER format.** The scripts fetch Hugging Face's Parquet conversion, which has checksums. The original release is two JSON archives (11 MB and 4 MB), easier to read from .NET but not yet checksummed.
+How the LiteraryQA books are obtained: LiteraryQA's own Python script downloads them from gutenberg.org, which restricts automated downloads; the Internet Archive copies listed in `literaryqa_urls.tsv` are fixed in time but slow (6 to 8 seconds a book, and connections refused when fetching several at once). Our scripts take the plain-text files from a Project Gutenberg mirror (mirrorservice.org), which downloads all 650 books in about two minutes. `scripts/literaryqa-books.sha256` records each book's checksum, Gutenberg number and file name on the mirror (432 `N-0.txt`, 216 `N.txt`, 2 `N-8.txt`). Six files are in Latin-1 and are converted to UTF-8. The mirror holds Gutenberg's current version, not the 2024 copy LiteraryQA used, and Gutenberg sometimes corrects a book: a book that no longer matches its checksum is kept, with a warning.
 
-The rest of this section compares the candidates for the one role still open, keyword search and highlighting.
+Still open on the downloads:
 
-Why LooGLE's own short-dependency questions are the leading candidate for that role:
+- **LiteraryQA books keep Project Gutenberg's header and licence** around the text (about 19,000 characters a book). 645 books mark the start and end of the text with `*** START OF` and `*** END OF` lines; 5 older files do not. LiteraryQA's script also cleans the text (poems, dialogue); ours does not.
+- **QASPER format.** The scripts fetch Hugging Face's Parquet conversion. Reading Parquet from .NET needs a library; the original release is two JSON archives (11 MB and 4 MB), easier to read but not yet checksummed.
 
-- Each question is answered by one place in the document, and its wording stays close to the text. This is the case keyword search with highlighting handles well. The long-dependency questions need several pieces of evidence spread across the document, so keyword search fails on many of them.
-- Same file format and same fields as the first dataset, so Ingestion needs no second reader.
-- The same documents appear in both files (checked on one document, see 4.1). If that holds across the files, one set of documents serves an easy question set for the first Lessons and a hard one for the later Sections.
+Why LooGLE's short-dependency questions were chosen for keyword search and highlighting (figures from 2.2):
+
+- The question's words are in its evidence: half or more of the content words in 89% of questions, against 52% for QASPER and 33% for the long-dependency questions.
+- The question finds its document. Ranking the 185 LooGLE documents by the rare question words they contain put the right document first for 71% of a sample of short-dependency questions. The same test over QASPER's 1,585 papers put the right paper first for 11%, because QASPER questions rarely name their paper ("What are the results?").
+- 81% of evidence strings are an exact copy of document text, so a Fragment can be checked against the evidence.
+- 28 of 30 questions reviewed by hand had a correct reference answer.
+- Same format and fields as the long-dependency file. 60 documents have both kinds of question: the short-dependency questions can be used first and the long-dependency questions on the same documents later.
 
 Known weaknesses of the short-dependency questions:
 
-- They were generated by a language model, not written by people. In the two questions inspected, one reference answer looks wrong: "Did José Luis Picardo receive any awards or recognition for his work?" has the answer "No.", while its own evidence says he was elected to the Real Academia de Bellas Artes de San Fernando. Questions used in a demo must be picked and checked by hand.
-- 199 MB, on top of the 135 MB of the first file, because every line repeats the full document.
+- They were generated by a language model. Of 32 inspected (the 30 above and 2 earlier), 3 have a wrong or malformed answer, for example "Did José Luis Picardo receive any awards or recognition for his work?" answered "No.", while its own evidence says he was elected to the Real Academia de Bellas Artes de San Fernando. Questions used in a demo must be picked and checked by hand.
+- Many questions do not name their subject ("How was the victim killed?"); only 38% share a word with the document title. Keyword search still finds the right document for most, through other rare words.
+- All 105 documents are Wikipedia articles; the screenplays have only long-dependency questions.
+- 199 MB, because every line repeats the full document.
 
 How the other datasets compare for this role:
 
-- **QASPER** (section 4.2) is the strongest alternative. Its questions are written by people, its evidence is whole paragraphs copied verbatim from the paper, it has unanswerable questions, and it is small (26 MB). In the paper inspected, most question words also appear in the evidence paragraph. Its limit is that questions do not name their paper ("which datasets did they experiment with?"): they work when the paper is already known, but searched across 1,585 papers the same words match many of them. LooGLE's short-dependency questions name their subject, so they also work across the whole set of documents. The Hugging Face copy is Parquet behind a loading script.
-- **LiteraryQA** (section 4.3) is the best source of whole books, but the weakest fit for this role: its questions were written from summaries, so their words often do not appear in the book, and it has no evidence passages, so retrieval cannot be scored. Its dataset card also states two different licences (CC BY-SA 4.0 in the tag, CC BY-NC-SA 4.0 in the text). It is better suited to a later Section on answer quality. The same holds for NarrativeQA.
-- **GutenQA** (section 4.9): whole public-domain books and generated questions that point at one passage. It needs a Parquet reader, its text arrives already cut into chunks, and it is not yet confirmed that the chunks cover whole books.
+- **QASPER** (section 4.2): questions written by people, evidence copied verbatim from the paper (84% of evidence strings are whole paragraphs), and unanswerable questions. Its limit, confirmed in 2.2, is that questions rarely identify their paper, so they suit known-document search better than search across all papers. It keeps the role of scoring retrieval against evidence.
+- **LiteraryQA** (section 4.3): no evidence passages, so retrieval cannot be scored, and questions were written from summaries. Its dataset card also states two different licences (CC BY-SA 4.0 in the tag, CC BY-NC-SA 4.0 in the text). It keeps the role of whole books and answer quality.
+- **GutenQA** (section 4.9): whole public-domain books and generated questions that point at one passage, but its text arrives already cut into chunks.
 - **QuALITY**: questions were designed so that simple search is not enough.
 
 ### 2.1 What this selection rests on
 
-No dataset has been downloaded. Everything checked so far came from Hugging Face's metadata and its row preview service, about 350 KB in all:
+Until 2026-11-26 the selection rested on Hugging Face metadata and four LooGLE rows and one QASPER paper. All files have since been downloaded and the measurements below were run over all rows, except where a sample is stated. The scripts used for the measurements are not kept in the repository; each figure states what was counted.
 
-| Dataset | What was read |
+How the earlier single-row observations held up:
+
+| Observation from one document or paper | Over all rows |
 |---|---|
-| LooGLE | Dataset card, file listing, row counts; 2 rows of `shortdep_qa` and 2 rows of `longdep_qa`. All four rows are about the same document ("José Luis Picardo"). |
-| QASPER | Metadata and split sizes; 1 paper of the validation split with its questions. |
-| GutenQA | File listing, sizes and checksums only. No row was read. |
-| LiteraryQA and all others | Published descriptions only. |
+| LooGLE's two files share documents | Partly: 60 documents are in both files; 80 only in the long-dependency file, 45 only in the short-dependency file. |
+| LooGLE `doc_id` differs between files for the same document | Confirmed for all 60 shared documents. `title` and the hash of `context` both identify a document; no title has two different texts. |
+| LooGLE evidence is not always verbatim | Confirmed, and much worse for long-dependency questions: 28% of their evidence strings are exact copies, 43% after normalising whitespace and case. Short-dependency: 81% and 83%. |
+| LooGLE short-dependency answers can be wrong | 2 of 30 in a random sample; less often than the first 2 suggested. |
+| LooGLE short-dependency questions name their subject | Only 38% share a word with the title. See 2 for why they work anyway. |
+| Some LooGLE long-dependency questions are multiple choice | 116 of 1,101 (11%) have numbered options; 106 of those ask to put events in order, with answers such as "3,5,1,4,2". |
+| QASPER evidence is verbatim; question words appear in it | Verbatim confirmed: 84% whole paragraphs, 4% after normalising, 9% are figures or tables ("FLOAT SELECTED"), 3% not found. Question words: half or more in 52% of questions. |
+| QASPER questions do not name their paper | Confirmed: 30% share a word with the title, and keyword ranking finds the right paper first for 11%. |
 
-The claims in this document therefore have two very different strengths.
+Not checked yet:
 
-**Solid**, because they come from metadata and not from samples:
-
-- file names, formats, sizes and row counts
-- licence tags and pinned revisions
-- checksums (LooGLE's `longdep_qa.jsonl` and GutenQA's two files)
-- field names of LooGLE's two question files
-
-**Observations on one document or one paper**, which may not hold across the dataset:
-
-| Observation | Seen on | Affects |
-|---|---|---|
-| LooGLE's two files share documents | 1 document | Whether one set of documents can carry both question sets |
-| LooGLE `doc_id` differs between files for the same document | 1 document | How Ingestion recognises a document already stored |
-| LooGLE evidence is not always verbatim (2 of 5 strings matched) | 5 evidence strings | How retrieval is scored |
-| LooGLE short-dependency answers can be wrong (1 of 2 looked wrong) | 2 questions | Whether the generated questions can be trusted without review |
-| LooGLE short-dependency questions name their subject | 2 questions | Whether they work when searching across all documents |
-| Some LooGLE long-dependency questions are multiple choice | 1 of 2 questions | How answers are scored |
-| QASPER evidence is verbatim; question words appear in it | 1 paper, 4 questions | How well it suits keyword search |
-| QASPER questions do not name their paper | 4 questions | Whether it works across all papers |
-
-Not checked at all:
-
-- which kinds of document LooGLE contains (the card says long texts from after 2022; the paper is said to cover arXiv papers, Wikipedia articles and scripts) and how many distinct documents there are
-- how long documents are across the dataset; only one was measured, at 68,760 characters
 - whether GutenQA's chunks cover whole books
-- whether any question actually succeeds with keyword search and highlighting; this was argued from the wording of a few questions, never run
+- how often keyword search with highlighting, as built in the application, returns a Fragment containing the evidence
 
-### 2.2 What to measure, and what each result decides
+### 2.2 Measurements
 
-To do once both LooGLE question files are downloaded (334 MB together). Each measurement is a count over all rows, and each one settles a point of strategy.
+Counts over all rows unless a sample is stated. Lengths are in characters. "Content words" are words of three letters or more, without common English words. "Keyword ranking" scores each document by the sum of the inverse document frequency of the question's content words it contains: a rough stand-in for BM25, used only to see whether a question points at its document.
 
-| Measurement | If the result is good | If it is not |
-|---|---|---|
-| Distinct documents in each file, by hash of `context`; how many are in both files | Most short-dependency documents also have long-dependency questions: ingest one set of documents, use the easy questions in Section 1 and the hard ones later. | The files barely overlap: treat them as two separate sets, and reconsider whether the 199 MB file is worth it against QASPER. |
-| Document length distribution, and kinds of document | Lengths are spread and kinds are few: pick a small subset of one kind for the demos. | Mostly one extreme: check that "whole document in one record" still works in MongoDB and Elasticsearch at that size. |
-| Share of evidence strings found in the document: exactly, after normalising whitespace, and sentence by sentence | Most are found sentence by sentence: score retrieval by "the retrieved text contains the evidence sentence". | Many are not found: evidence cannot score retrieval reliably; fall back to scoring the Answer only, or prefer QASPER, whose evidence was verbatim in the paper inspected. |
-| For the short-dependency questions: share whose content words appear in their evidence | High: they suit keyword search, as assumed. | Low: the assumption behind the second choice is wrong; compare with QASPER on the same measure. |
-| Share of long-dependency questions that are multiple choice | Low: treat them as a special case or leave them out. | High: answer scoring must handle option numbers from the start. |
-| A hand review of 30 short-dependency questions for wrong reference answers | Few are wrong: use the set as it is, with hand-picked demo questions. | Many are wrong: use the short-dependency file only as a source of demo questions, and score against QASPER or the long-dependency questions. |
+**LooGLE documents**
 
-Two measurements need the application rather than a script, so they wait for the first Lesson with search:
+| | Long-dependency | Short-dependency | Both files |
+|---|---:|---:|---:|
+| Questions | 1,101 | 1,951 | |
+| Distinct documents | 140 | 105 | 185 (60 shared) |
+| Questions per document, median | 8 | 17 | |
+| Document length, median | 119,319 | 84,577 | 109,525 |
+| Document length, range | 59,718 – 277,117 | 57,904 – 249,446 | |
 
-- how often keyword search with highlighting returns a Fragment that contains the evidence, for each question set
-- how long Ingestion of the chosen subset takes
+Kinds of document: 105 Wikipedia articles (titles such as "2023 Turkey–Syria earthquake", "Urban planning of Barcelona") and 80 screenplays of 2022 films (titles such as "Amsterdam-2022-screenplay"). No arXiv paper was found, although the paper describing LooGLE mentions them. Screenplays are longer (median 135,038) and appear only in the long-dependency file.
 
-Until the first table is filled in, the choice of the short-dependency questions for keyword search stays provisional, and QASPER stays the alternative.
+**Evidence found in the document**
+
+| | LooGLE long | LooGLE short | QASPER |
+|---|---:|---:|---:|
+| Evidence strings | 3,429 | 1,951 | 12,761 |
+| Exact copy of document text | 28% | 81% | 84% (whole paragraph) |
+| Found after normalising whitespace and case | 43% | 83% | 88% |
+| Every sentence of the string found | 47% | 83% | |
+| 90% or more of its words are in the document | 95% | 99% | |
+
+Long-dependency evidence is mostly paraphrased ("one of brothers died" where the document has "one of whom died"), so it can score retrieval only with fuzzy matching. Short-dependency and QASPER evidence can be matched as text.
+
+**Question words and finding the document**
+
+| | LooGLE long | LooGLE short | QASPER |
+|---|---:|---:|---:|
+| Questions with half or more of their content words in the evidence | 33% | 89% | 52% |
+| Questions sharing a word with the document title | 23% | 38% | 30% |
+| Keyword ranking: right document first | 53% | 71% | 11% |
+| Keyword ranking: right document in the top 5 (QASPER: top 10) | 67% | 89% | 25% |
+| Documents searched | 185 | 185 | 1,585 |
+| Questions sampled | 300 | 300 | 505 |
+
+**Other LooGLE findings**
+
+- 116 long-dependency questions have numbered options; 106 are "reorder the timeline" questions whose answer is a sequence of numbers. Answer scoring must handle them, or they are left out.
+- Hand review of 30 random short-dependency questions: 28 correct; 1 wrong (the share of land that was "sagebrush and farmland" answered "11", where the evidence gives 88% and 11%); 1 malformed (asks for the subject of an investigation and answers with the question's own words).
+
+**QASPER**
+
+- 1,585 papers (888 train, 281 validation, 416 test); median length 23,269, range 1,069 – 169,186; median 44 paragraphs. One paper has no paragraphs.
+- 5,049 questions; for 410 (8%) every annotator marked the question unanswerable.
+- Annotations by kind: 4,142 extractive, 1,931 free-form, 1,110 yes/no, 810 unanswerable.
+
+**LiteraryQA** (all 650 books)
+
+- 650 books, 19,061 questions (465 / 13,859 train, 47 / 1,417 validation, 138 / 3,785 test); median 29 questions per book; two reference answers per question, except 244 test questions with one. Reference answers are short (median 3 words).
+- Book length without the Gutenberg header and licence: median 371,232, range 430 – 1,964,769 ("Anna Karenina"); 306 million characters in all. 425 books are longer than the longest LooGLE document; 70 are longer than 1,000,000. The shortest are genuine short texts (Beatrix Potter tales, "The Cask of Amontillado", Lincoln's first inaugural address), except "Night of the Living Dead": Gutenberg holds the film, and the text file is only the catalogue header (430 characters of text), so its 30 questions cannot be answered.
+- Mostly novels from the 19th and early 20th century (median publication year 1898); the most common genre tags are romance, historical fiction, fantasy, comedy and science fiction.
+- 51% of questions have every content word somewhere in the book, which says little in a text this long. Only 23% share a word with the title. 35% of reference answers appear verbatim in the book.
+- Keyword ranking over the 650 books put the right book first for 26% of a sample of 300 questions, in the top 5 for 50%. Questions name characters ("Why does Ben beat Harry?") rather than the book, and character names repeat across books.
+
+What the results decide:
+
+- **One set of LooGLE documents for both question sets**, recognised by title (or hash of `context`), never by `doc_id`.
+- **Short-dependency questions for keyword search and highlighting**, with demo questions picked by hand.
+- **Retrieval scored by text match** for short-dependency and QASPER evidence; long-dependency evidence needs fuzzy matching.
+- **Reorder questions** need their own scoring or are left out.
+- **Whole-document records**: LooGLE documents are at most 277,117 characters, but LiteraryQA books reach almost 2 million. Check that one record per whole document works at that size in MongoDB (16 MB limit per record, so it fits) and Elasticsearch (highlighting is limited to the first 1,000,000 characters of a field by default, `index.highlight.max_analyzed_offset`).
 
 ## 3. Candidate overview
 
@@ -502,9 +540,8 @@ A sensible first comparison is LooGLE versus QASPER for retrieval with ground tr
 
 ## 9. Remaining work and limitations
 
-- Download and inspect representative actual records; no import has been run during this research.
-- Verify all source links, versions, counts, licenses and dataset-specific field names, especially LooGLE, NovelHopQA and secondary candidates.
-- Confirm that full documents are obtainable in the applicable jurisdiction and that intended use (including commercial evaluation, if applicable) is permitted.
-- Determine which datasets have evidence annotations sufficient for reliable retrieval scoring.
-- For LooGLE: download both question files and measure, over all rows, how many documents the two files share and how often evidence can be located in the document.
+- Verify links, versions, counts, licences and field names of the candidates not selected, especially NovelHopQA and the secondary candidates.
+- Confirm that full documents are obtainable in the applicable jurisdiction and that intended use (including commercial evaluation, if applicable) is permitted. LiteraryQA's two different licence statements are unresolved.
+- Decide whether Ingestion removes the Project Gutenberg header and licence from LiteraryQA books.
+- Leave out "Night of the Living Dead" (Gutenberg number 23053): Gutenberg holds the film, not a text, so its 30 questions cannot be answered from the Corpus.
 - Choose the sampling strategy and evaluation method only after the above checks.

@@ -36,9 +36,9 @@ Status values: **planned** (goals written), **coded** (tagged, not recorded), **
 - Retrieval and generation are two separate steps.
 - Lexical search (BM25) over the full text of each Document, with Fragments extracted by highlighting.
 
-**Runnable state**: Ingestion reads the Corpus directory and stores each book as one Document with its entire text. The user enters Keywords and a Question in two separate fields. Keywords find Documents and produce Fragments; the Fragments and the Question go to the language model, which writes the Answer. The UI shows the Fragments next to the Answer.
+**Runnable state**: Ingestion reads the Corpus directory and stores each document of the Corpus as one Document with its entire text. The user enters Keywords and a Question in two separate fields. Keywords find Documents and produce Fragments; the Fragments and the Question go to the language model, which writes the Answer. The UI shows the Fragments next to the Answer.
 
-**Known limits (lead-in to s1-l2)**: Fragments are short and cut around matching words with no regard for meaning, and relevance is scored per whole book.
+**Known limits (lead-in to s1-l2)**: Fragments are short and cut around matching words with no regard for meaning, and relevance is scored per whole Document.
 
 ### s1-l2 — Chunking
 
@@ -48,7 +48,7 @@ Status values: **planned** (goals written), **coded** (tagged, not recorded), **
 
 **Runnable state**: Ingestion splits each Document into Chunks, and search runs over Chunks. Keywords and Question remain two separate fields, as in s1-l1.
 
-**Known limits (lead-in to s1-l3)**: a Chunk knows nothing about the book it came from or what it is about.
+**Known limits (lead-in to s1-l3)**: a Chunk knows nothing about the Document it came from or what it is about.
 
 ### s1-l3 — Metadata
 

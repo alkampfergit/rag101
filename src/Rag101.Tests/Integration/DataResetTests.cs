@@ -22,7 +22,7 @@ public class DataResetTests
 
         // Arrange: settings, one Document, one index of ours, one that is not ours.
         await store.SaveAsync(new AppSettings { Elasticsearch = elasticsearchSettings });
-        await database.GetCollection<BsonDocument>("documents").InsertOneAsync(new BsonDocument("title", "a book"));
+        await database.GetCollection<BsonDocument>("documents").InsertOneAsync(new BsonDocument("title", "a document"));
         await elasticsearch.Indices.DeleteAsync(ownedIndex);
         await elasticsearch.Indices.DeleteAsync(foreignIndex);
         Assert.True((await elasticsearch.Indices.CreateAsync(ownedIndex)).IsValidResponse);
@@ -57,7 +57,7 @@ public class DataResetTests
         var database = provider.GetDatabase();
         var store = new SettingsStore(provider);
         await store.SaveAsync(new AppSettings());
-        await database.GetCollection<BsonDocument>("documents").InsertOneAsync(new BsonDocument("title", "a book"));
+        await database.GetCollection<BsonDocument>("documents").InsertOneAsync(new BsonDocument("title", "a document"));
 
         var result = await new DataReset(provider, store).ResetAsync();
 

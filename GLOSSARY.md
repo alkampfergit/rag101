@@ -29,7 +29,7 @@ _Avoid_: Hotfix, patch note
 ### Application
 
 **Document**:
-One ingested source file, such as a book.
+One ingested source text, such as an article, a paper, a screenplay or a book. A Corpus file can hold many of them.
 _Avoid_: Book, record, file
 
 **Corpus**:
